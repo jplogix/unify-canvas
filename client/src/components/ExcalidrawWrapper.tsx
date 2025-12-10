@@ -59,7 +59,10 @@ export function ExcalidrawWrapper() {
   };
 
   return (
-    <div className="h-screen w-screen overflow-hidden bg-[#121212] flex flex-col relative">
+    <div 
+      className="h-screen w-screen overflow-hidden bg-[#121212] flex flex-col relative"
+      style={{ height: "100vh", width: "100vw" }}
+    >
       <div className="absolute top-4 left-4 z-10">
          <h1 className="text-white/30 font-drawing text-xl pointer-events-none select-none">
            E-Com Draw <span className="text-[#6965DB]">Pro</span>
@@ -68,7 +71,7 @@ export function ExcalidrawWrapper() {
 
       <EcommerceToolbar onInsertImage={handleInsertImage} />
 
-      <div className="flex-1 w-full h-full">
+      <div className="flex-1 w-full h-full" style={{ position: "relative" }}>
         <Excalidraw
           excalidrawAPI={(api) => setExcalidrawAPI(api)}
           theme="dark"
@@ -98,6 +101,8 @@ export function ExcalidrawWrapper() {
               Excalidraw GitHub
             </MainMenu.Item>
           </MainMenu>
+          {/* WelcomeScreen can sometimes cause layout issues if not properly containerized, 
+              but usually it's fine. We'll keep it but ensure the parent has explicit relative positioning. */}
           <WelcomeScreen />
         </Excalidraw>
       </div>

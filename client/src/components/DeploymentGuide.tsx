@@ -15,14 +15,14 @@ export function DeploymentGuide() {
     <Dialog>
       <DialogTrigger asChild>
         <Button variant="outline" className="gap-2 bg-background/50 backdrop-blur-sm border-white/10 hover:bg-white/10">
-          <Server className="h-4 w-4" />
+          <Server size={16} className="h-4 w-4" />
           Deploy
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-3xl h-[80vh] flex flex-col p-0 bg-[#1E1E1E] border-white/10 text-white">
         <DialogHeader className="p-6 pb-2 border-b border-white/10">
           <DialogTitle className="text-2xl font-light tracking-tight flex items-center gap-2">
-            <Globe className="h-6 w-6 text-[#6965DB]" />
+            <Globe size={24} className="h-6 w-6 text-[#6965DB]" />
             Self-Hosted Deployment Guide
           </DialogTitle>
           <DialogDescription className="text-gray-400">
@@ -35,7 +35,7 @@ export function DeploymentGuide() {
             
             <section className="space-y-4">
               <div className="flex items-center gap-3 text-[#6965DB]">
-                <Box className="h-5 w-5" />
+                <Box size={20} className="h-5 w-5" />
                 <h3 className="text-lg font-medium text-white">1. Prerequisites</h3>
               </div>
               <ul className="list-disc pl-5 space-y-2 text-gray-300 ml-2">
@@ -48,7 +48,7 @@ export function DeploymentGuide() {
 
             <section className="space-y-4">
               <div className="flex items-center gap-3 text-[#6965DB]">
-                <Terminal className="h-5 w-5" />
+                <Terminal size={20} className="h-5 w-5" />
                 <h3 className="text-lg font-medium text-white">2. Install Dokploy</h3>
               </div>
               <p className="text-gray-300 ml-2">
@@ -61,7 +61,7 @@ export function DeploymentGuide() {
 
             <section className="space-y-4">
               <div className="flex items-center gap-3 text-[#6965DB]">
-                <Shield className="h-5 w-5" />
+                <Shield size={20} className="h-5 w-5" />
                 <h3 className="text-lg font-medium text-white">3. Configure Application</h3>
               </div>
               <div className="space-y-4 ml-2 text-gray-300">
@@ -84,7 +84,7 @@ export function DeploymentGuide() {
 
             <section className="space-y-4">
               <div className="flex items-center gap-3 text-[#6965DB]">
-                <Globe className="h-5 w-5" />
+                <Globe size={20} className="h-5 w-5" />
                 <h3 className="text-lg font-medium text-white">4. Domain & SSL</h3>
               </div>
               <p className="text-gray-300 ml-2">

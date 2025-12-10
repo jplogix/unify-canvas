@@ -33,6 +33,7 @@ export function EcommerceToolbar({ onInsertImage }: EcommerceToolbarProps) {
                   src={asset.src} 
                   alt={asset.name} 
                   className="w-full h-full object-contain filter invert opacity-80 hover:opacity-100 transition-opacity" 
+                  style={{ maxWidth: '100%', maxHeight: '100%' }}
                 />
               </Button>
             </TooltipTrigger>
@@ -47,7 +48,7 @@ export function EcommerceToolbar({ onInsertImage }: EcommerceToolbarProps) {
         <Tooltip>
           <TooltipTrigger asChild>
             <Button variant="ghost" size="icon" className="h-10 w-10 text-gray-400 hover:text-white hover:bg-[#3D3D3D]">
-              <ShoppingCart className="h-5 w-5" />
+              <ShoppingCart size={20} className="h-5 w-5" />
             </Button>
           </TooltipTrigger>
           <TooltipContent side="right" className="bg-[#1E1E1E] text-white border-white/10">
@@ -58,7 +59,7 @@ export function EcommerceToolbar({ onInsertImage }: EcommerceToolbarProps) {
          <Tooltip>
           <TooltipTrigger asChild>
             <Button variant="ghost" size="icon" className="h-10 w-10 text-gray-400 hover:text-white hover:bg-[#3D3D3D]">
-              <FileSpreadsheet className="h-5 w-5" />
+              <FileSpreadsheet size={20} className="h-5 w-5" />
             </Button>
           </TooltipTrigger>
           <TooltipContent side="right" className="bg-[#1E1E1E] text-white border-white/10">
