@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Excalidraw, MainMenu, WelcomeScreen } from "@excalidraw/excalidraw";
+import { Excalidraw, MainMenu } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import { DeploymentGuide } from "./DeploymentGuide";
 import { EcommerceToolbar } from "./EcommerceToolbar";
@@ -90,9 +90,7 @@ export function ExcalidrawWrapper() {
             viewBackgroundColor: "#121212", 
             currentItemFontFamily: 1,
             theme: "dark",
-            gridModeEnabled: false,
           },
-          elements: [],
         }}
         renderTopRightUI={() => (
           <div style={{ display: "flex", gap: "8px" }}>
@@ -112,7 +110,6 @@ export function ExcalidrawWrapper() {
             Excalidraw GitHub
           </MainMenu.Item>
         </MainMenu>
-        <WelcomeScreen />
       </Excalidraw>
     </div>
   );
