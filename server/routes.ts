@@ -1,16 +1,161 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { convertImageToExcalidraw, type ConversionMode } from "./openai";
+import { insertDesignSchema, insertSharedLinkSchema } from "@shared/schema";
+import { z } from "zod";
+import { nanoid } from "nanoid";
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  // Designs API
+  app.get("/api/designs", async (req, res) => {
+    try {
+      const designs = await storage.getAllDesigns();
+      res.json(designs);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch designs" });
+    }
+  });
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  app.get("/api/designs/:id", async (req, res) => {
+    try {
+      const design = await storage.getDesign(req.params.id);
+      if (!design) {
+        return res.status(404).json({ error: "Design not found" });
+      }
+      res.json(design);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch design" });
+    }
+  });
+
+  app.post("/api/designs", async (req, res) => {
+    try {
+      const data = insertDesignSchema.parse(req.body);
+      const design = await storage.createDesign(data);
+      res.status(201).json(design);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create design" });
+    }
+  });
+
+  const updateDesignSchema = z.object({
+    name: z.string().optional(),
+    elements: z.any().optional(),
+    appState: z.any().optional(),
+    files: z.any().optional(),
+  });
+
+  app.put("/api/designs/:id", async (req, res) => {
+    try {
+      const data = updateDesignSchema.parse(req.body);
+      const updateData: any = {};
+      if (data.name !== undefined) updateData.name = data.name;
+      if (data.elements !== undefined) updateData.elements = data.elements;
+      if (data.appState !== undefined) updateData.appState = data.appState;
+      if (data.files !== undefined) updateData.files = data.files;
+      
+      if (Object.keys(updateData).length === 0) {
+        return res.status(400).json({ error: "No valid fields to update" });
+      }
+      
+      const design = await storage.updateDesign(req.params.id, updateData);
+      if (!design) {
+        return res.status(404).json({ error: "Design not found" });
+      }
+      res.json(design);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update design" });
+    }
+  });
+
+  app.delete("/api/designs/:id", async (req, res) => {
+    try {
+      const success = await storage.deleteDesign(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Design not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete design" });
+    }
+  });
+
+  // Shared Links API
+  app.get("/api/share/:shortCode", async (req, res) => {
+    try {
+      const link = await storage.getSharedLinkByCode(req.params.shortCode);
+      if (!link) {
+        return res.status(404).json({ error: "Shared link not found" });
+      }
+      res.json(link);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch shared link" });
+    }
+  });
+
+  const shareBodySchema = z.object({
+    elements: z.any().default([]),
+    appState: z.any().default({}),
+    files: z.any().default({}),
+    designId: z.string().nullable().optional(),
+  });
+
+  app.post("/api/share", async (req, res) => {
+    try {
+      const parsed = shareBodySchema.parse(req.body);
+      const shortCode = nanoid(10);
+      const data = {
+        shortCode,
+        elements: parsed.elements,
+        appState: parsed.appState,
+        files: parsed.files,
+        designId: parsed.designId || null,
+      };
+      const link = await storage.createSharedLink(data);
+      res.status(201).json(link);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Failed to create shared link:", error);
+      res.status(500).json({ error: "Failed to create shared link" });
+    }
+  });
+
+  // AI Image Conversion API
+  const convertSchema = z.object({
+    image: z.string(),
+    mode: z.enum(["high_fidelity", "wireframe", "abstracted_diagram"]),
+  });
+
+  app.post("/api/convert", async (req, res) => {
+    try {
+      const { image, mode } = convertSchema.parse(req.body);
+      
+      if (!process.env.OPENAI_API_KEY) {
+        return res.status(500).json({ error: "OpenAI API key not configured" });
+      }
+
+      const elements = await convertImageToExcalidraw(image, mode as ConversionMode);
+      res.json({ elements });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Conversion error:", error);
+      res.status(500).json({ error: "Failed to convert image" });
+    }
+  });
 
   return httpServer;
 }

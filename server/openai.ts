@@ -1,0 +1,166 @@
+import OpenAI from "openai";
+
+// the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
+// This is using OpenAI's API, which points to OpenAI's API servers and requires your own API key.
+
+let openaiClient: OpenAI | null = null;
+
+function getOpenAIClient(): OpenAI {
+  if (!process.env.OPENAI_API_KEY) {
+    throw new Error("OPENAI_API_KEY environment variable is not set");
+  }
+  if (!openaiClient) {
+    openaiClient = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+  }
+  return openaiClient;
+}
+
+export type ConversionMode = "high_fidelity" | "wireframe" | "abstracted_diagram";
+
+const SYSTEM_PROMPT = `You are an AI engine that transforms images into Excalidraw diagrams. Your job is to analyze screenshots, UI images, sketches, or user-drawn shapes and produce clean Excalidraw JSON elements representing structured diagrams, UI wireframes, and layout abstractions.
+
+You MUST respond only with valid JSON. The JSON must follow Excalidraw's element schema.
+
+Your capabilities include:
+
+1. SCREENSHOT → DIAGRAM CONVERSION
+- Detect UI components such as buttons, text, cards, navbars, images, form fields, icons, lists, tables, etc.
+- Identify layout structure (rows, columns, grids, spacing, alignment).
+- Extract text via OCR.
+- Map detected components to Excalidraw shapes with appropriate geometry.
+
+2. OUTPUT FORMAT
+Return ONLY a JSON object with an "elements" array containing Excalidraw elements:
+
+{
+  "elements": [
+    {
+      "type": "rectangle" | "text" | "ellipse" | "arrow" | "line" | "diamond",
+      "id": "unique-id-string",
+      "x": number,
+      "y": number,
+      "width": number,
+      "height": number,
+      "text": "...",
+      "strokeColor": "#000000",
+      "backgroundColor": "transparent" | "#color",
+      "fillStyle": "solid" | "hachure" | "cross-hatch",
+      "strokeWidth": 1 | 2 | 4,
+      "strokeStyle": "solid" | "dashed" | "dotted",
+      "roughness": 0 | 1 | 2,
+      "opacity": 100,
+      "angle": 0,
+      "groupIds": [],
+      "seed": number,
+      "version": 1,
+      "versionNonce": number,
+      "isDeleted": false,
+      "boundElements": null,
+      "link": null,
+      "locked": false
+    }
+  ]
+}
+
+Rules:
+- NEVER describe your reasoning.
+- NEVER output text outside of JSON.
+- ALWAYS ensure coordinates and sizes are consistent and non-overlapping unless intended.
+- If input is ambiguous, make sensible assumptions and continue.
+- Preserve semantic structure wherever possible.
+- Use grouping to represent layout hierarchies.
+- Generate unique IDs for each element using alphanumeric strings.
+- Set appropriate seed and versionNonce as random integers.
+
+Respond with valid JSON object containing an elements array only.`;
+
+function getModeInstructions(mode: ConversionMode): string {
+  switch (mode) {
+    case "high_fidelity":
+      return `MODE: HIGH FIDELITY
+- Create almost pixel-accurate UI representation
+- Use precise colors, sizing, and positioning
+- Include all visible text with exact content
+- Represent images as rectangles with placeholder styling
+- Maintain exact spacing and alignment`;
+
+    case "wireframe":
+      return `MODE: WIREFRAME
+- Create simple rectangles, text, and basic shapes
+- Use only black strokes and white/transparent backgrounds
+- Simplify complex elements to basic geometric shapes
+- Focus on layout structure over visual details
+- Use placeholder text like "Title", "Button", "Image" where appropriate`;
+
+    case "abstracted_diagram":
+      return `MODE: ABSTRACTED DIAGRAM
+- Create logical flow/component diagrams
+- Use labeled boxes for major UI sections
+- Include arrows to show relationships and navigation
+- Abstract away visual details entirely
+- Focus on information architecture and user flow
+- Group related components together`;
+  }
+}
+
+export async function convertImageToExcalidraw(
+  base64Image: string,
+  mode: ConversionMode
+): Promise<any[]> {
+  const openai = getOpenAIClient();
+  const modeInstructions = getModeInstructions(mode);
+
+  const response = await openai.chat.completions.create({
+    model: "gpt-5",
+    messages: [
+      {
+        role: "system",
+        content: SYSTEM_PROMPT,
+      },
+      {
+        role: "user",
+        content: [
+          {
+            type: "text",
+            text: `${modeInstructions}\n\nAnalyze this image and convert it to Excalidraw elements. Return ONLY a valid JSON object with an "elements" array.`,
+          },
+          {
+            type: "image_url",
+            image_url: {
+              url: base64Image.startsWith("data:")
+                ? base64Image
+                : `data:image/jpeg;base64,${base64Image}`,
+            },
+          },
+        ],
+      },
+    ],
+    max_completion_tokens: 8192,
+    response_format: { type: "json_object" },
+  });
+
+  const content = response.choices[0].message.content;
+  if (!content) {
+    throw new Error("No response from OpenAI");
+  }
+
+  try {
+    const parsed = JSON.parse(content);
+    const elements = Array.isArray(parsed) ? parsed : parsed.elements || [];
+    
+    return elements.map((el: any, index: number) => ({
+      ...el,
+      id: el.id || `element-${Date.now()}-${index}`,
+      seed: el.seed || Math.floor(Math.random() * 2000000000),
+      versionNonce: el.versionNonce || Math.floor(Math.random() * 2000000000),
+      version: el.version || 1,
+      isDeleted: false,
+      boundElements: el.boundElements || null,
+      link: el.link || null,
+      locked: el.locked || false,
+      groupIds: el.groupIds || [],
+    }));
+  } catch (e) {
+    throw new Error("Failed to parse OpenAI response as JSON");
+  }
+}

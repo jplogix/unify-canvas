@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Share2, Copy, Check, Link, Eye } from "lucide-react";
+import { Share2, Copy, Check, Link, Eye, Loader2 } from "lucide-react";
 
 interface ShareDialogProps {
   excalidrawAPI: any;
@@ -8,47 +8,69 @@ interface ShareDialogProps {
 export function ShareDialog({ excalidrawAPI }: ShareDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [shareData, setShareData] = useState<string | null>(null);
+  const [shareLink, setShareLink] = useState<string | null>(null);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const generateShareLink = () => {
+  const generateShareLink = async () => {
     if (!excalidrawAPI) return;
 
-    const elements = excalidrawAPI.getSceneElements();
-    const appState = excalidrawAPI.getAppState();
-    const files = excalidrawAPI.getFiles();
+    setIsGenerating(true);
+    setError(null);
 
-    const data = {
-      elements,
-      appState: {
-        viewBackgroundColor: appState.viewBackgroundColor,
-        zoom: appState.zoom,
-        scrollX: appState.scrollX,
-        scrollY: appState.scrollY,
-      },
-      files,
-    };
+    try {
+      const elements = excalidrawAPI.getSceneElements();
+      const appState = excalidrawAPI.getAppState();
+      const files = excalidrawAPI.getFiles();
 
-    const encoded = btoa(encodeURIComponent(JSON.stringify(data)));
-    setShareData(encoded);
-    setIsOpen(true);
-  };
+      const response = await fetch("/api/share", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          elements,
+          appState: {
+            viewBackgroundColor: appState.viewBackgroundColor,
+            zoom: appState.zoom,
+            scrollX: appState.scrollX,
+            scrollY: appState.scrollY,
+          },
+          files,
+        }),
+      });
 
-  const getViewOnlyLink = () => {
-    const baseUrl = window.location.origin + window.location.pathname;
-    return `${baseUrl}?view=1&data=${shareData}`;
+      if (!response.ok) {
+        throw new Error("Failed to create share link");
+      }
+
+      const data = await response.json();
+      const baseUrl = window.location.origin;
+      setShareLink(`${baseUrl}/view/${data.shortCode}`);
+      setIsOpen(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create link");
+    } finally {
+      setIsGenerating(false);
+    }
   };
 
   const copyToClipboard = async () => {
-    const link = getViewOnlyLink();
-    await navigator.clipboard.writeText(link);
+    if (!shareLink) return;
+    await navigator.clipboard.writeText(shareLink);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleClose = () => {
+    setIsOpen(false);
+    setShareLink(null);
+    setError(null);
   };
 
   return (
     <>
       <button
         onClick={generateShareLink}
+        disabled={isGenerating}
         data-testid="button-share"
         style={{
           display: "flex",
@@ -59,12 +81,16 @@ export function ShareDialog({ excalidrawAPI }: ShareDialogProps) {
           color: "white",
           border: "none",
           borderRadius: 8,
-          cursor: "pointer",
+          cursor: isGenerating ? "wait" : "pointer",
           fontSize: "0.875rem",
           fontWeight: 500,
         }}
       >
-        <Share2 size={16} />
+        {isGenerating ? (
+          <Loader2 size={16} className="animate-spin" />
+        ) : (
+          <Share2 size={16} />
+        )}
         Share
       </button>
 
@@ -79,7 +105,7 @@ export function ShareDialog({ excalidrawAPI }: ShareDialogProps) {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setIsOpen(false)}
+          onClick={handleClose}
         >
           <div
             style={{
@@ -124,23 +150,35 @@ export function ShareDialog({ excalidrawAPI }: ShareDialogProps) {
               </div>
             </div>
 
-            <div style={{
-              background: "#252525",
-              borderRadius: 8,
-              padding: 12,
-              marginBottom: 20,
-              wordBreak: "break-all",
-              fontSize: "0.75rem",
-              color: "#888",
-              maxHeight: 80,
-              overflow: "auto",
-            }}>
-              {shareData ? getViewOnlyLink() : "Generating link..."}
-            </div>
+            {error ? (
+              <div style={{
+                background: "#ff4d4f20",
+                border: "1px solid #ff4d4f",
+                borderRadius: 8,
+                padding: 12,
+                marginBottom: 16,
+                color: "#ff4d4f",
+                fontSize: "0.875rem",
+              }}>
+                {error}
+              </div>
+            ) : (
+              <div style={{
+                background: "#252525",
+                borderRadius: 8,
+                padding: 12,
+                marginBottom: 20,
+                wordBreak: "break-all",
+                fontSize: "0.875rem",
+                color: "#6965DB",
+              }}>
+                {shareLink || "Generating link..."}
+              </div>
+            )}
 
             <div style={{ display: "flex", gap: 12 }}>
               <button
-                onClick={() => setIsOpen(false)}
+                onClick={handleClose}
                 style={{
                   flex: 1,
                   padding: "10px 16px",
@@ -152,10 +190,11 @@ export function ShareDialog({ excalidrawAPI }: ShareDialogProps) {
                   fontSize: "0.875rem",
                 }}
               >
-                Cancel
+                Close
               </button>
               <button
                 onClick={copyToClipboard}
+                disabled={!shareLink}
                 data-testid="button-copy-link"
                 style={{
                   flex: 1,
@@ -164,11 +203,11 @@ export function ShareDialog({ excalidrawAPI }: ShareDialogProps) {
                   justifyContent: "center",
                   gap: 8,
                   padding: "10px 16px",
-                  background: "#6965DB",
+                  background: shareLink ? "#6965DB" : "#444",
                   color: "white",
                   border: "none",
                   borderRadius: 8,
-                  cursor: "pointer",
+                  cursor: shareLink ? "pointer" : "not-allowed",
                   fontSize: "0.875rem",
                   fontWeight: 500,
                 }}

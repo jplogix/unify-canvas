@@ -117,6 +117,39 @@
   --color-primary: #6965DB !important;
 }
 
+/* White-label: Hide Excalidraw branding and library management */
+.excalidraw .library-actions,
+.excalidraw [data-testid="library-button"],
+.excalidraw .library-menu-items-container__header button[title="Add to library"],
+.excalidraw .library-button {
+  display: none !important;
+}
+
+/* Hide "Add to library" option in context menu */
+.excalidraw .context-menu-item[data-testid="context-menu-item-addToLibrary"] {
+  display: none !important;
+}
+
+/* Hide library panel add/remove buttons */
+.excalidraw .library-menu-browse-button,
+.excalidraw .publish-library-button {
+  display: none !important;
+}
+
+/* Spinner animation for loading states */
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin {
+  animation: spin 1s linear infinite;
+}
+
 /* Fix for large SVGs issue - specifically for Lucide icons outside excalidraw canvas */
 svg.lucide {
   max-width: 100%;

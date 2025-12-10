@@ -3,51 +3,46 @@ import { Excalidraw } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import { DeploymentGuide } from "./DeploymentGuide";
 import { ShareDialog } from "./ShareDialog";
+import { AIConvertDialog } from "./AIConvertDialog";
+import { SaveLoadDialog } from "./SaveLoadDialog";
 import { createLibraryItems } from "@/lib/ecommerceLibrary";
 
-export function ExcalidrawWrapper() {
+interface ExcalidrawWrapperProps {
+  viewOnly?: boolean;
+  initialElements?: any[];
+  initialAppState?: any;
+  initialFiles?: any;
+}
+
+export function ExcalidrawWrapper({ 
+  viewOnly = false, 
+  initialElements, 
+  initialAppState, 
+  initialFiles 
+}: ExcalidrawWrapperProps) {
   const [excalidrawAPI, setExcalidrawAPI] = useState<any>(null);
-  const [isViewMode, setIsViewMode] = useState(false);
-  const [initialData, setInitialData] = useState<any>(null);
   const [libraryLoaded, setLibraryLoaded] = useState(false);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const viewOnly = params.get("view") === "1";
-    const data = params.get("data");
-    
-    setIsViewMode(viewOnly);
-    
-    if (data) {
-      try {
-        const decoded = JSON.parse(decodeURIComponent(atob(data)));
-        setInitialData(decoded);
-      } catch (e) {
-        console.error("Failed to parse shared data", e);
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    if (excalidrawAPI && initialData) {
-      if (initialData.files) {
-        excalidrawAPI.addFiles(Object.values(initialData.files));
+    if (excalidrawAPI && initialElements) {
+      if (initialFiles && Object.keys(initialFiles).length > 0) {
+        excalidrawAPI.addFiles(Object.values(initialFiles));
       }
       excalidrawAPI.updateScene({
-        elements: initialData.elements || [],
-        appState: initialData.appState || {},
+        elements: initialElements || [],
+        appState: initialAppState || {},
       });
     }
-  }, [excalidrawAPI, initialData]);
+  }, [excalidrawAPI, initialElements, initialAppState, initialFiles]);
 
   useEffect(() => {
     const loadLibrary = async () => {
-      if (excalidrawAPI && !libraryLoaded && !isViewMode) {
+      if (excalidrawAPI && !libraryLoaded && !viewOnly) {
         try {
           const libraryItems = await createLibraryItems(excalidrawAPI);
           excalidrawAPI.updateLibrary({
             libraryItems,
-            merge: true,
+            merge: false,
             openLibraryMenu: false,
           });
           setLibraryLoaded(true);
@@ -57,25 +52,24 @@ export function ExcalidrawWrapper() {
       }
     };
     loadLibrary();
-  }, [excalidrawAPI, libraryLoaded, isViewMode]);
+  }, [excalidrawAPI, libraryLoaded, viewOnly]);
 
   return (
     <div style={{ width: "100vw", height: "100vh", position: "relative", background: "#121212" }}>
-      {!isViewMode && (
+      {!viewOnly && (
         <>
-          {/* Logo - positioned to the right of Excalidraw's hamburger menu */}
           <div style={{ position: "absolute", top: 22, left: 67, zIndex: 5, pointerEvents: "none" }}>
             <h1 style={{ color: "rgba(255,255,255,0.5)", fontSize: "1.1rem", userSelect: "none", fontFamily: "Virgil, Segoe Script, Bradley Hand, cursive", margin: 0 }}>
               Unify Canvas <span style={{ color: "#6965DB" }}>Pro</span>
             </h1>
           </div>
 
-          {/* Share button - positioned bottom left */}
-          <div style={{ position: "absolute", bottom: 16, left: 16, zIndex: 5 }}>
+          <div style={{ position: "absolute", bottom: 16, left: 16, zIndex: 5, display: "flex", gap: 8 }}>
             <ShareDialog excalidrawAPI={excalidrawAPI} />
+            <SaveLoadDialog excalidrawAPI={excalidrawAPI} />
+            <AIConvertDialog excalidrawAPI={excalidrawAPI} />
           </div>
 
-          {/* Deploy button - positioned bottom right */}
           <div style={{ position: "absolute", bottom: 16, right: 16, zIndex: 5 }}>
             <DeploymentGuide />
           </div>
@@ -85,8 +79,8 @@ export function ExcalidrawWrapper() {
       <Excalidraw
         excalidrawAPI={(api) => setExcalidrawAPI(api)}
         theme="dark"
-        viewModeEnabled={isViewMode}
-        UIOptions={isViewMode ? {
+        viewModeEnabled={viewOnly}
+        UIOptions={viewOnly ? {
           canvasActions: {
             changeViewBackgroundColor: false,
             clearCanvas: false,
@@ -99,7 +93,11 @@ export function ExcalidrawWrapper() {
           tools: {
             image: false,
           },
-        } : undefined}
+        } : {
+          canvasActions: {
+            loadScene: false,
+          },
+        }}
       />
     </div>
   );
