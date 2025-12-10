@@ -1,87 +1,12 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Excalidraw, MainMenu } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
-import { DeploymentGuide } from "./DeploymentGuide";
-import { EcommerceToolbar } from "./EcommerceToolbar";
-import { nanoid } from "nanoid";
 
 export function ExcalidrawWrapper() {
   const [excalidrawAPI, setExcalidrawAPI] = useState<any>(null);
-  
-  useEffect(() => {
-    if (excalidrawAPI) {
-      excalidrawAPI.updateScene({
-        appState: {
-          viewBackgroundColor: "#121212",
-        }
-      });
-    }
-  }, [excalidrawAPI]);
-  
-  const handleInsertImage = async (src: string) => {
-    if (!excalidrawAPI) return;
-    
-    try {
-      const response = await fetch(src);
-      const blob = await response.blob();
-      const reader = new FileReader();
-      
-      reader.onloadend = () => {
-        const dataURL = reader.result as string;
-        const fileId = nanoid();
-        
-        excalidrawAPI.addFiles([
-          {
-            id: fileId,
-            dataURL: dataURL,
-            mimeType: blob.type,
-            created: Date.now(),
-            lastRetrieved: Date.now(),
-          }
-        ]);
-        
-        const imageElement = {
-          type: "image",
-          fileId: fileId,
-          status: "saved",
-          x: excalidrawAPI.getAppState().scrollX + window.innerWidth / 2 - 50,
-          y: excalidrawAPI.getAppState().scrollY + window.innerHeight / 2 - 50,
-          width: 100,
-          height: 100,
-        };
-        
-        excalidrawAPI.updateScene({
-          elements: [...excalidrawAPI.getSceneElements(), imageElement],
-        });
-      };
-      
-      reader.readAsDataURL(blob);
-    } catch (e) {
-      console.error("Failed to insert image", e);
-    }
-  };
 
   return (
-    <div style={{ width: "100vw", height: "100vh", position: "relative", backgroundColor: "#121212" }}>
-      <div style={{ 
-        position: "absolute", 
-        top: "16px", 
-        left: "16px", 
-        zIndex: 20,
-        pointerEvents: "none"
-      }}>
-        <h1 style={{ 
-          color: "rgba(255,255,255,0.3)", 
-          fontSize: "1.25rem",
-          fontFamily: "Virgil, cursive",
-          userSelect: "none"
-        }}>
-          E-Com Draw <span style={{ color: "#6965DB" }}>Pro</span>
-        </h1>
-      </div>
-
-      <EcommerceToolbar onInsertImage={handleInsertImage} />
-
+    <div style={{ width: "100vw", height: "100vh" }}>
       <Excalidraw
         excalidrawAPI={(api) => setExcalidrawAPI(api)}
         theme="dark"
@@ -89,14 +14,9 @@ export function ExcalidrawWrapper() {
           appState: { 
             viewBackgroundColor: "#121212", 
             currentItemFontFamily: 1,
-            theme: "dark",
-          },
+            theme: "dark"
+          }
         }}
-        renderTopRightUI={() => (
-          <div style={{ display: "flex", gap: "8px" }}>
-            <DeploymentGuide />
-          </div>
-        )}
       >
         <MainMenu>
           <MainMenu.DefaultItems.LoadScene />
@@ -105,10 +25,6 @@ export function ExcalidrawWrapper() {
           <MainMenu.DefaultItems.SaveAsImage />
           <MainMenu.DefaultItems.Help />
           <MainMenu.DefaultItems.ClearCanvas />
-          <MainMenu.Separator />
-          <MainMenu.Item onSelect={() => window.open("https://github.com/excalidraw/excalidraw", "_blank")}>
-            Excalidraw GitHub
-          </MainMenu.Item>
         </MainMenu>
       </Excalidraw>
     </div>
