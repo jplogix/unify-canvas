@@ -74,7 +74,7 @@ export function ExcalidrawWrapper() {
     <div style={{ width: "100vw", height: "100vh", position: "relative", background: "#121212" }}>
       {/* Logo - positioned to the right of Excalidraw's hamburger menu */}
       <div style={{ position: "absolute", top: 22, left: 62, zIndex: 5, pointerEvents: "none" }}>
-        <h1 style={{ color: "rgba(255,255,255,0.5)", fontSize: "1rem", userSelect: "none", fontFamily: "sans-serif", margin: 0 }}>
+        <h1 style={{ color: "rgba(255,255,255,0.5)", fontSize: "1.1rem", userSelect: "none", fontFamily: "Virgil, Segoe Script, Bradley Hand, cursive", margin: 0 }}>
           Unify Draw <span style={{ color: "#6965DB" }}>Pro</span>
         </h1>
       </div>
