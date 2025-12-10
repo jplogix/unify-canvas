@@ -57,9 +57,17 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateDesign(id: string, design: Partial<InsertDesign>): Promise<Design | undefined> {
+    const filteredDesign: Record<string, any> = {};
+    for (const [key, value] of Object.entries(design)) {
+      if (value !== undefined) {
+        filteredDesign[key] = value;
+      }
+    }
+    filteredDesign.updatedAt = new Date();
+    
     const [updated] = await db
       .update(designs)
-      .set({ ...design, updatedAt: new Date() })
+      .set(filteredDesign)
       .where(eq(designs.id, id))
       .returning();
     return updated;
