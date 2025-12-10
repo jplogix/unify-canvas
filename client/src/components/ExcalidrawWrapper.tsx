@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Excalidraw, MainMenu, WelcomeScreen } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import { DeploymentGuide } from "./DeploymentGuide";
@@ -7,6 +7,16 @@ import { nanoid } from "nanoid";
 
 export function ExcalidrawWrapper() {
   const [excalidrawAPI, setExcalidrawAPI] = useState<any>(null);
+  
+  useEffect(() => {
+    if (excalidrawAPI) {
+      excalidrawAPI.updateScene({
+        appState: {
+          viewBackgroundColor: "#121212",
+        }
+      });
+    }
+  }, [excalidrawAPI]);
   
   const handleInsertImage = async (src: string) => {
     if (!excalidrawAPI) return;
@@ -52,7 +62,7 @@ export function ExcalidrawWrapper() {
   };
 
   return (
-    <div style={{ width: "100vw", height: "100vh", position: "relative" }}>
+    <div style={{ width: "100vw", height: "100vh", position: "relative", backgroundColor: "#121212" }}>
       <div style={{ 
         position: "absolute", 
         top: "16px", 
@@ -79,8 +89,10 @@ export function ExcalidrawWrapper() {
           appState: { 
             viewBackgroundColor: "#121212", 
             currentItemFontFamily: 1,
-            theme: "dark"
-          }
+            theme: "dark",
+            gridModeEnabled: false,
+          },
+          elements: [],
         }}
         renderTopRightUI={() => (
           <div style={{ display: "flex", gap: "8px" }}>
