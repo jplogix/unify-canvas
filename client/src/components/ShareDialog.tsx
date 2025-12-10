@@ -1,0 +1,185 @@
+import { useState } from "react";
+import { Share2, Copy, Check, Link, Eye } from "lucide-react";
+
+interface ShareDialogProps {
+  excalidrawAPI: any;
+}
+
+export function ShareDialog({ excalidrawAPI }: ShareDialogProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [shareData, setShareData] = useState<string | null>(null);
+
+  const generateShareLink = () => {
+    if (!excalidrawAPI) return;
+
+    const elements = excalidrawAPI.getSceneElements();
+    const appState = excalidrawAPI.getAppState();
+    const files = excalidrawAPI.getFiles();
+
+    const data = {
+      elements,
+      appState: {
+        viewBackgroundColor: appState.viewBackgroundColor,
+        zoom: appState.zoom,
+        scrollX: appState.scrollX,
+        scrollY: appState.scrollY,
+      },
+      files,
+    };
+
+    const encoded = btoa(encodeURIComponent(JSON.stringify(data)));
+    setShareData(encoded);
+    setIsOpen(true);
+  };
+
+  const getViewOnlyLink = () => {
+    const baseUrl = window.location.origin + window.location.pathname;
+    return `${baseUrl}?view=1&data=${shareData}`;
+  };
+
+  const copyToClipboard = async () => {
+    const link = getViewOnlyLink();
+    await navigator.clipboard.writeText(link);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <>
+      <button
+        onClick={generateShareLink}
+        data-testid="button-share"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          padding: "10px 16px",
+          background: "#6965DB",
+          color: "white",
+          border: "none",
+          borderRadius: 8,
+          cursor: "pointer",
+          fontSize: "0.875rem",
+          fontWeight: 500,
+        }}
+      >
+        <Share2 size={16} />
+        Share
+      </button>
+
+      {isOpen && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(0,0,0,0.7)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 1000,
+          }}
+          onClick={() => setIsOpen(false)}
+        >
+          <div
+            style={{
+              background: "#1e1e1e",
+              borderRadius: 12,
+              padding: 24,
+              maxWidth: 480,
+              width: "90%",
+              border: "1px solid #333",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20 }}>
+              <div style={{ background: "#6965DB", borderRadius: 8, padding: 8 }}>
+                <Link size={20} color="white" />
+              </div>
+              <div>
+                <h2 style={{ color: "white", fontSize: "1.25rem", margin: 0 }}>Share Drawing</h2>
+                <p style={{ color: "#888", fontSize: "0.875rem", margin: 0 }}>
+                  Create a view-only link
+                </p>
+              </div>
+            </div>
+
+            <div style={{
+              background: "#252525",
+              borderRadius: 8,
+              padding: 16,
+              marginBottom: 16,
+              display: "flex",
+              alignItems: "center",
+              gap: 12,
+            }}>
+              <Eye size={20} color="#6965DB" />
+              <div>
+                <p style={{ color: "white", margin: 0, fontSize: "0.875rem", fontWeight: 500 }}>
+                  View-Only Mode
+                </p>
+                <p style={{ color: "#888", margin: 0, fontSize: "0.75rem" }}>
+                  Recipients can only view - no editing, no toolbars
+                </p>
+              </div>
+            </div>
+
+            <div style={{
+              background: "#252525",
+              borderRadius: 8,
+              padding: 12,
+              marginBottom: 20,
+              wordBreak: "break-all",
+              fontSize: "0.75rem",
+              color: "#888",
+              maxHeight: 80,
+              overflow: "auto",
+            }}>
+              {shareData ? getViewOnlyLink() : "Generating link..."}
+            </div>
+
+            <div style={{ display: "flex", gap: 12 }}>
+              <button
+                onClick={() => setIsOpen(false)}
+                style={{
+                  flex: 1,
+                  padding: "10px 16px",
+                  background: "transparent",
+                  color: "#888",
+                  border: "1px solid #444",
+                  borderRadius: 8,
+                  cursor: "pointer",
+                  fontSize: "0.875rem",
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={copyToClipboard}
+                data-testid="button-copy-link"
+                style={{
+                  flex: 1,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 8,
+                  padding: "10px 16px",
+                  background: "#6965DB",
+                  color: "white",
+                  border: "none",
+                  borderRadius: 8,
+                  cursor: "pointer",
+                  fontSize: "0.875rem",
+                  fontWeight: 500,
+                }}
+              >
+                {copied ? <Check size={16} /> : <Copy size={16} />}
+                {copied ? "Copied!" : "Copy Link"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
