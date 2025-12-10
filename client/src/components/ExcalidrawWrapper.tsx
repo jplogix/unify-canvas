@@ -67,7 +67,7 @@ export function ExcalidrawWrapper() {
          </h1>
       </div>
 
-      <EcommerceToolbar onInsertImage={handleInsertImage} />
+      {/* <EcommerceToolbar onInsertImage={handleInsertImage} /> */}
 
       <div className="flex-1 w-full h-full">
         <Excalidraw
