@@ -116,3 +116,9 @@
 .excalidraw {
   --color-primary: #6965DB !important;
 }
+
+/* Fix for large SVGs issue - specifically for Lucide icons outside excalidraw canvas */
+svg.lucide {
+  max-width: 100%;
+  max-height: 100%;
+}
