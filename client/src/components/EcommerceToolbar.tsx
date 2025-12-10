@@ -14,7 +14,7 @@ interface EcommerceToolbarProps {
 
 export function EcommerceToolbar({ onInsertImage }: EcommerceToolbarProps) {
   return (
-    <div className="absolute top-1/2 -translate-y-1/2 left-4 z-10 flex flex-col gap-2 bg-[#2D2D2D] p-2 rounded-xl border border-white/10 shadow-2xl animate-in slide-in-from-left-4 fade-in duration-500">
+    <div className="flex flex-col gap-2 bg-[#2D2D2D] p-2 rounded-xl border border-white/10 shadow-2xl">
       <div className="text-[10px] uppercase tracking-wider text-gray-500 font-bold text-center mb-1">
         Assets
       </div>
