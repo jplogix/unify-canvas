@@ -75,7 +75,7 @@ export function ExcalidrawWrapper() {
       {/* Logo - positioned to avoid Excalidraw's menu (top-left has hamburger) */}
       <div style={{ position: "absolute", bottom: 16, left: 16, zIndex: 5, pointerEvents: "none" }}>
         <h1 style={{ color: "rgba(255,255,255,0.3)", fontSize: "1rem", userSelect: "none", fontFamily: "sans-serif", margin: 0 }}>
-          E-Com Draw <span style={{ color: "#6965DB" }}>Pro</span>
+          Unify Draw <span style={{ color: "#6965DB" }}>Pro</span>
         </h1>
       </div>
 
