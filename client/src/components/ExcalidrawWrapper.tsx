@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Excalidraw, MainMenu, WelcomeScreen } from "@excalidraw/excalidraw";
+import "@excalidraw/excalidraw/index.css";
 import { DeploymentGuide } from "./DeploymentGuide";
 import { EcommerceToolbar } from "./EcommerceToolbar";
 import { nanoid } from "nanoid";
