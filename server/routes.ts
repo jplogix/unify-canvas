@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { convertImageToExcalidraw, ConversionError, type ConversionMode } from "./openai";
+import { convertImageToExcalidraw, ConversionError, type ConversionMode } from "./gemini";
 import { insertDesignSchema, insertSharedLinkSchema } from "@shared/schema";
 import { z } from "zod";
 import { nanoid } from "nanoid";
@@ -142,9 +142,9 @@ export async function registerRoutes(
     try {
       const { image, mode } = convertSchema.parse(req.body);
       
-      if (!process.env.OPENAI_API_KEY) {
+      if (!process.env.GEMINI_API_KEY) {
         return res.status(400).json({ 
-          error: "OpenAI API key not configured. Please add your API key to enable AI conversion.",
+          error: "Gemini API key not configured. Please add your API key to enable AI conversion.",
           code: "API_KEY_MISSING"
         });
       }
