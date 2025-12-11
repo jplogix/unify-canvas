@@ -142,7 +142,7 @@ export async function registerRoutes(
     try {
       const { image, mode } = convertSchema.parse(req.body);
       
-      if (!process.env.GEMINI_API_KEY) {
+      if (!process.env.GEMINI_API_KEY && !process.env.AI_INTEGRATIONS_GEMINI_API_KEY) {
         return res.status(400).json({ 
           error: "Gemini API key not configured. Please add your API key to enable AI conversion.",
           code: "API_KEY_MISSING"

@@ -3,8 +3,22 @@ import { GoogleGenAI } from "@google/genai";
 let geminiClient: GoogleGenAI | null = null;
 
 function getGeminiClient(): GoogleGenAI {
+  // Prefer Replit AI Integrations (uses Replit credits, better rate limits)
+  if (process.env.AI_INTEGRATIONS_GEMINI_API_KEY && process.env.AI_INTEGRATIONS_GEMINI_BASE_URL) {
+    if (!geminiClient) {
+      geminiClient = new GoogleGenAI({ 
+        apiKey: process.env.AI_INTEGRATIONS_GEMINI_API_KEY,
+        httpOptions: {
+          baseUrl: process.env.AI_INTEGRATIONS_GEMINI_BASE_URL,
+        }
+      });
+    }
+    return geminiClient;
+  }
+  
+  // Fallback to user's own Gemini API key
   if (!process.env.GEMINI_API_KEY) {
-    throw new Error("GEMINI_API_KEY environment variable is not set");
+    throw new Error("No Gemini API key configured");
   }
   if (!geminiClient) {
     geminiClient = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
@@ -165,7 +179,7 @@ export async function convertImageToExcalidraw(
     const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
 
     const response = await withRetry(async () => genai.models.generateContent({
-      model: "gemini-2.0-flash",
+      model: "gemini-2.5-flash",
       contents: [
         {
           role: "user",
