@@ -1,21 +1,22 @@
 import type { Express } from "express";
-import { createServer, type Server } from "http";
+import type { Server } from "http";
 import { storage } from "./storage";
 import { convertImageToExcalidraw, ConversionError, type ConversionMode } from "./gemini";
-import { insertDesignSchema, insertSharedLinkSchema } from "@shared/schema";
+import { insertDesignSchema } from "@shared/schema";
 import { z } from "zod";
 import { nanoid } from "nanoid";
+import rateLimit from "express-rate-limit";
 
 export async function registerRoutes(
-  httpServer: Server,
+  _httpServer: Server,
   app: Express
 ): Promise<Server> {
   // Designs API
-  app.get("/api/designs", async (req, res) => {
+  app.get("/api/designs", async (_req, res) => {
     try {
       const designs = await storage.getAllDesigns();
       res.json(designs);
-    } catch (error) {
+    } catch {
       res.status(500).json({ error: "Failed to fetch designs" });
     }
   });
@@ -27,7 +28,7 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Design not found" });
       }
       res.json(design);
-    } catch (error) {
+    } catch {
       res.status(500).json({ error: "Failed to fetch design" });
     }
   });
@@ -55,7 +56,7 @@ export async function registerRoutes(
   app.put("/api/designs/:id", async (req, res) => {
     try {
       const data = updateDesignSchema.parse(req.body);
-      const updateData: any = {};
+      const updateData: Record<string, unknown> = {};
       if (data.name !== undefined) updateData.name = data.name;
       if (data.elements !== undefined) updateData.elements = data.elements;
       if (data.appState !== undefined) updateData.appState = data.appState;
@@ -85,7 +86,7 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Design not found" });
       }
       res.status(204).send();
-    } catch (error) {
+    } catch {
       res.status(500).json({ error: "Failed to delete design" });
     }
   });
@@ -98,7 +99,7 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Shared link not found" });
       }
       res.json(link);
-    } catch (error) {
+    } catch {
       res.status(500).json({ error: "Failed to fetch shared link" });
     }
   });
@@ -138,11 +139,24 @@ export async function registerRoutes(
     mode: z.enum(["high_fidelity", "wireframe", "abstracted_diagram"]),
   });
 
-  app.post("/api/convert", async (req, res) => {
+  // Rate limiting for Gemini API conversion endpoint
+  // Limit to 10 requests per minute per IP to prevent rate limit issues
+  const convertRateLimiter = rateLimit({
+    windowMs: 60 * 1000, // 1 minute
+    max: 10, // 10 requests per window
+    message: {
+      error: "Too many conversion requests. Please wait a moment and try again.",
+      code: "RATE_LIMIT_EXCEEDED"
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
+
+  app.post("/api/convert", convertRateLimiter, async (req, res) => {
     try {
       const { image, mode } = convertSchema.parse(req.body);
       
-      if (!process.env.GEMINI_API_KEY && !process.env.AI_INTEGRATIONS_GEMINI_API_KEY) {
+      if (!process.env.GEMINI_API_KEY) {
         return res.status(400).json({ 
           error: "Gemini API key not configured. Please add your API key to enable AI conversion.",
           code: "API_KEY_MISSING"
@@ -175,5 +189,5 @@ export async function registerRoutes(
     }
   });
 
-  return httpServer;
+  return _httpServer;
 }

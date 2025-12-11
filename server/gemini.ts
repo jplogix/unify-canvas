@@ -3,20 +3,6 @@ import { GoogleGenAI } from "@google/genai";
 let geminiClient: GoogleGenAI | null = null;
 
 function getGeminiClient(): GoogleGenAI {
-  // Prefer Replit AI Integrations (uses Replit credits, better rate limits)
-  if (process.env.AI_INTEGRATIONS_GEMINI_API_KEY && process.env.AI_INTEGRATIONS_GEMINI_BASE_URL) {
-    if (!geminiClient) {
-      geminiClient = new GoogleGenAI({ 
-        apiKey: process.env.AI_INTEGRATIONS_GEMINI_API_KEY,
-        httpOptions: {
-          baseUrl: process.env.AI_INTEGRATIONS_GEMINI_BASE_URL,
-        }
-      });
-    }
-    return geminiClient;
-  }
-  
-  // Fallback to user's own Gemini API key
   if (!process.env.GEMINI_API_KEY) {
     throw new Error("No Gemini API key configured");
   }
@@ -39,9 +25,43 @@ async function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+/**
+ * Generate a random jitter value between -jitterPercent and +jitterPercent
+ */
+function addJitter(baseDelay: number, jitterPercent: number = 0.1): number {
+  const jitter = baseDelay * jitterPercent * (Math.random() * 2 - 1);
+  return Math.max(0, baseDelay + jitter);
+}
+
+/**
+ * Check if an error is a rate limit error (429) or quota error
+ */
+function isRateLimitError(error: any): boolean {
+  return (
+    error?.status === 429 ||
+    error?.code === 429 ||
+    error?.message?.toLowerCase().includes('quota') ||
+    error?.message?.toLowerCase().includes('rate limit') ||
+    error?.message?.toLowerCase().includes('resource exhausted')
+  );
+}
+
+/**
+ * Check if an error is a service unavailable error (503) or temporary error
+ */
+function isServiceUnavailableError(error: any): boolean {
+  return (
+    error?.status === 503 ||
+    error?.code === 503 ||
+    error?.message?.toLowerCase().includes('unavailable') ||
+    error?.message?.toLowerCase().includes('overloaded') ||
+    error?.message?.toLowerCase().includes('temporarily')
+  );
+}
+
 async function withRetry<T>(
   fn: () => Promise<T>,
-  maxRetries: number = 3,
+  maxRetries: number = 5,
   baseDelayMs: number = 2000
 ): Promise<T> {
   let lastError: any;
@@ -52,13 +72,30 @@ async function withRetry<T>(
     } catch (e: any) {
       lastError = e;
       
-      if ((e?.status === 503 || e?.status === 429) && attempt < maxRetries) {
-        const delay = baseDelayMs * Math.pow(2, attempt);
-        console.log(`Service unavailable/rate limited, retrying in ${delay}ms (attempt ${attempt + 1}/${maxRetries})`);
+      // Don't retry on the last attempt
+      if (attempt >= maxRetries) {
+        break;
+      }
+      
+      // Handle rate limit errors with longer delays
+      if (isRateLimitError(e)) {
+        // Use longer base delay for rate limits (5 seconds) and exponential backoff
+        const rateLimitBaseDelay = 5000;
+        const delay = addJitter(rateLimitBaseDelay * Math.pow(2, attempt), 0.2);
+        console.log(`Rate limit exceeded, retrying in ${Math.round(delay)}ms (attempt ${attempt + 1}/${maxRetries + 1})`);
         await sleep(delay);
         continue;
       }
       
+      // Handle service unavailable errors with standard exponential backoff
+      if (isServiceUnavailableError(e)) {
+        const delay = addJitter(baseDelayMs * Math.pow(2, attempt), 0.15);
+        console.log(`Service unavailable, retrying in ${Math.round(delay)}ms (attempt ${attempt + 1}/${maxRetries + 1})`);
+        await sleep(delay);
+        continue;
+      }
+      
+      // For other errors, don't retry
       throw e;
     }
   }
@@ -160,7 +197,7 @@ export async function convertImageToExcalidraw(
   
   try {
     genai = getGeminiClient();
-  } catch (e) {
+  } catch {
     throw new ConversionError(
       "Gemini API key is not configured. Please add your API key to enable AI conversion.",
       "API_KEY_MISSING"
@@ -197,7 +234,7 @@ export async function convertImageToExcalidraw(
       config: {
         responseMimeType: "application/json",
       },
-    }), 3, 3000);
+    }), 5, 2000);
 
     const content = response.text;
     if (!content) {
@@ -247,14 +284,14 @@ export async function convertImageToExcalidraw(
       );
     }
     
-    if (e?.status === 429 || e?.message?.includes('quota')) {
+    if (isRateLimitError(e)) {
       throw new ConversionError(
         "Rate limit exceeded. Please wait a moment and try again.",
         "RATE_LIMIT"
       );
     }
     
-    if (e?.status === 503 || e?.message?.includes('overloaded') || e?.message?.includes('UNAVAILABLE')) {
+    if (isServiceUnavailableError(e)) {
       throw new ConversionError(
         "The AI service is temporarily busy. Please try again in a few seconds.",
         "SERVICE_UNAVAILABLE"

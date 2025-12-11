@@ -4,7 +4,7 @@ import path from 'path';
 
 /**
  * Vite plugin that updates og:image and twitter:image meta tags
- * to point to the app's opengraph image with the correct Replit domain.
+ * to point to the app's opengraph image with the correct deployment domain.
  */
 export function metaImagesPlugin(): Plugin {
   return {
@@ -12,7 +12,7 @@ export function metaImagesPlugin(): Plugin {
     transformIndexHtml(html) {
       const baseUrl = getDeploymentUrl();
       if (!baseUrl) {
-        log('[meta-images] no Replit deployment domain found, skipping meta tag updates');
+        log('[meta-images] no deployment domain found, skipping meta tag updates');
         return html;
       }
 
@@ -56,15 +56,20 @@ export function metaImagesPlugin(): Plugin {
 }
 
 function getDeploymentUrl(): string | null {
-  if (process.env.REPLIT_INTERNAL_APP_DOMAIN) {
-    const url = `https://${process.env.REPLIT_INTERNAL_APP_DOMAIN}`;
-    log('[meta-images] using internal app domain:', url);
+  // Check for BASE_URL or PUBLIC_URL environment variables (common in deployment environments)
+  if (process.env.BASE_URL) {
+    const url = process.env.BASE_URL.startsWith('http') 
+      ? process.env.BASE_URL 
+      : `https://${process.env.BASE_URL}`;
+    log('[meta-images] using BASE_URL:', url);
     return url;
   }
 
-  if (process.env.REPLIT_DEV_DOMAIN) {
-    const url = `https://${process.env.REPLIT_DEV_DOMAIN}`;
-    log('[meta-images] using dev domain:', url);
+  if (process.env.PUBLIC_URL) {
+    const url = process.env.PUBLIC_URL.startsWith('http')
+      ? process.env.PUBLIC_URL
+      : `https://${process.env.PUBLIC_URL}`;
+    log('[meta-images] using PUBLIC_URL:', url);
     return url;
   }
 
