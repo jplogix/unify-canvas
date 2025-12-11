@@ -103,64 +103,134 @@ function getModeInstructions(mode: ConversionMode): string {
   }
 }
 
+export class ConversionError extends Error {
+  constructor(message: string, public code: string, public details?: string) {
+    super(message);
+    this.name = 'ConversionError';
+  }
+}
+
 export async function convertImageToExcalidraw(
   base64Image: string,
   mode: ConversionMode
 ): Promise<any[]> {
-  const openai = getOpenAIClient();
-  const modeInstructions = getModeInstructions(mode);
-
-  const response = await openai.chat.completions.create({
-    model: "gpt-5",
-    messages: [
-      {
-        role: "system",
-        content: SYSTEM_PROMPT,
-      },
-      {
-        role: "user",
-        content: [
-          {
-            type: "text",
-            text: `${modeInstructions}\n\nAnalyze this image and convert it to Excalidraw elements. Return ONLY a valid JSON object with an "elements" array.`,
-          },
-          {
-            type: "image_url",
-            image_url: {
-              url: base64Image.startsWith("data:")
-                ? base64Image
-                : `data:image/jpeg;base64,${base64Image}`,
-            },
-          },
-        ],
-      },
-    ],
-    max_completion_tokens: 8192,
-    response_format: { type: "json_object" },
-  });
-
-  const content = response.choices[0].message.content;
-  if (!content) {
-    throw new Error("No response from OpenAI");
+  let openai: OpenAI;
+  
+  try {
+    openai = getOpenAIClient();
+  } catch (e) {
+    throw new ConversionError(
+      "OpenAI API key is not configured. Please add your API key to enable AI conversion.",
+      "API_KEY_MISSING"
+    );
   }
 
+  const modeInstructions = getModeInstructions(mode);
+
   try {
-    const parsed = JSON.parse(content);
-    const elements = Array.isArray(parsed) ? parsed : parsed.elements || [];
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [
+        {
+          role: "system",
+          content: SYSTEM_PROMPT,
+        },
+        {
+          role: "user",
+          content: [
+            {
+              type: "text",
+              text: `${modeInstructions}\n\nAnalyze this image and convert it to Excalidraw elements. Return ONLY a valid JSON object with an "elements" array.`,
+            },
+            {
+              type: "image_url",
+              image_url: {
+                url: base64Image.startsWith("data:")
+                  ? base64Image
+                  : `data:image/jpeg;base64,${base64Image}`,
+              },
+            },
+          ],
+        },
+      ],
+      max_tokens: 8192,
+      response_format: { type: "json_object" },
+    });
+
+    const content = response.choices[0].message.content;
+    if (!content) {
+      throw new ConversionError(
+        "OpenAI returned an empty response. Please try again.",
+        "EMPTY_RESPONSE"
+      );
+    }
+
+    try {
+      const parsed = JSON.parse(content);
+      const elements = Array.isArray(parsed) ? parsed : parsed.elements || [];
+      
+      if (elements.length === 0) {
+        throw new ConversionError(
+          "No diagram elements could be extracted from the image. Try a different image or conversion mode.",
+          "NO_ELEMENTS"
+        );
+      }
+      
+      return elements.map((el: any, index: number) => ({
+        ...el,
+        id: el.id || `element-${Date.now()}-${index}`,
+        seed: el.seed || Math.floor(Math.random() * 2000000000),
+        versionNonce: el.versionNonce || Math.floor(Math.random() * 2000000000),
+        version: el.version || 1,
+        isDeleted: false,
+        boundElements: el.boundElements || null,
+        link: el.link || null,
+        locked: el.locked || false,
+        groupIds: el.groupIds || [],
+      }));
+    } catch (e) {
+      if (e instanceof ConversionError) throw e;
+      throw new ConversionError(
+        "Failed to parse the AI response. Please try again.",
+        "PARSE_ERROR"
+      );
+    }
+  } catch (e: any) {
+    if (e instanceof ConversionError) throw e;
     
-    return elements.map((el: any, index: number) => ({
-      ...el,
-      id: el.id || `element-${Date.now()}-${index}`,
-      seed: el.seed || Math.floor(Math.random() * 2000000000),
-      versionNonce: el.versionNonce || Math.floor(Math.random() * 2000000000),
-      version: el.version || 1,
-      isDeleted: false,
-      boundElements: el.boundElements || null,
-      link: el.link || null,
-      locked: el.locked || false,
-      groupIds: el.groupIds || [],
-    }));
-  } catch (e) {
-    throw new Error("Failed to parse OpenAI response as JSON");
+    if (e?.status === 401 || e?.code === 'invalid_api_key') {
+      throw new ConversionError(
+        "Invalid OpenAI API key. Please check your API key and try again.",
+        "INVALID_API_KEY"
+      );
+    }
+    
+    if (e?.status === 429) {
+      throw new ConversionError(
+        "Rate limit exceeded. Please wait a moment and try again.",
+        "RATE_LIMIT"
+      );
+    }
+    
+    if (e?.status === 400) {
+      throw new ConversionError(
+        "The image could not be processed. Try a smaller or different format image.",
+        "INVALID_IMAGE",
+        e?.message
+      );
+    }
+    
+    if (e?.code === 'ECONNREFUSED' || e?.code === 'ENOTFOUND') {
+      throw new ConversionError(
+        "Could not connect to OpenAI. Please check your internet connection.",
+        "CONNECTION_ERROR"
+      );
+    }
+    
+    throw new ConversionError(
+      "An unexpected error occurred during conversion. Please try again.",
+      "UNKNOWN_ERROR",
+      e?.message
+    );
   }
 }

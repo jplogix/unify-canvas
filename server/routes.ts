@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { convertImageToExcalidraw, type ConversionMode } from "./openai";
+import { convertImageToExcalidraw, ConversionError, type ConversionMode } from "./openai";
 import { insertDesignSchema, insertSharedLinkSchema } from "@shared/schema";
 import { z } from "zod";
 import { nanoid } from "nanoid";
@@ -143,17 +143,35 @@ export async function registerRoutes(
       const { image, mode } = convertSchema.parse(req.body);
       
       if (!process.env.OPENAI_API_KEY) {
-        return res.status(500).json({ error: "OpenAI API key not configured" });
+        return res.status(400).json({ 
+          error: "OpenAI API key not configured. Please add your API key to enable AI conversion.",
+          code: "API_KEY_MISSING"
+        });
       }
 
       const elements = await convertImageToExcalidraw(image, mode as ConversionMode);
       res.json({ elements });
     } catch (error) {
       if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: error.errors });
+        return res.status(400).json({ 
+          error: "Invalid request. Please provide an image and conversion mode.",
+          code: "VALIDATION_ERROR"
+        });
       }
-      console.error("Conversion error:", error);
-      res.status(500).json({ error: "Failed to convert image" });
+      
+      if (error instanceof ConversionError) {
+        console.error(`Conversion error [${error.code}]:`, error.message, error.details);
+        return res.status(400).json({ 
+          error: error.message,
+          code: error.code
+        });
+      }
+      
+      console.error("Unexpected conversion error:", error);
+      res.status(500).json({ 
+        error: "An unexpected error occurred. Please try again.",
+        code: "UNKNOWN_ERROR"
+      });
     }
   });
 
