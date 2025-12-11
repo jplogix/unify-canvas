@@ -21,6 +21,37 @@ export class ConversionError extends Error {
   }
 }
 
+async function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function withRetry<T>(
+  fn: () => Promise<T>,
+  maxRetries: number = 3,
+  baseDelayMs: number = 2000
+): Promise<T> {
+  let lastError: any;
+  
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      return await fn();
+    } catch (e: any) {
+      lastError = e;
+      
+      if ((e?.status === 503 || e?.status === 429) && attempt < maxRetries) {
+        const delay = baseDelayMs * Math.pow(2, attempt);
+        console.log(`Service unavailable/rate limited, retrying in ${delay}ms (attempt ${attempt + 1}/${maxRetries})`);
+        await sleep(delay);
+        continue;
+      }
+      
+      throw e;
+    }
+  }
+  
+  throw lastError;
+}
+
 const SYSTEM_PROMPT = `You are an AI engine that transforms images into Excalidraw diagrams. Your job is to analyze screenshots, UI images, sketches, or user-drawn shapes and produce clean Excalidraw JSON elements representing structured diagrams, UI wireframes, and layout abstractions.
 
 You MUST respond only with valid JSON. The JSON must follow Excalidraw's element schema.
@@ -133,8 +164,8 @@ export async function convertImageToExcalidraw(
     const mimeMatch = base64Image.match(/data:([^;]+);/);
     const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
 
-    const response = await genai.models.generateContent({
-      model: "gemini-2.5-flash",
+    const response = await withRetry(async () => genai.models.generateContent({
+      model: "gemini-2.0-flash",
       contents: [
         {
           role: "user",
@@ -152,7 +183,7 @@ export async function convertImageToExcalidraw(
       config: {
         responseMimeType: "application/json",
       },
-    });
+    }), 3, 3000);
 
     const content = response.text;
     if (!content) {
@@ -206,6 +237,13 @@ export async function convertImageToExcalidraw(
       throw new ConversionError(
         "Rate limit exceeded. Please wait a moment and try again.",
         "RATE_LIMIT"
+      );
+    }
+    
+    if (e?.status === 503 || e?.message?.includes('overloaded') || e?.message?.includes('UNAVAILABLE')) {
+      throw new ConversionError(
+        "The AI service is temporarily busy. Please try again in a few seconds.",
+        "SERVICE_UNAVAILABLE"
       );
     }
     
