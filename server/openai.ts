@@ -110,6 +110,37 @@ export class ConversionError extends Error {
   }
 }
 
+async function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function withRetry<T>(
+  fn: () => Promise<T>,
+  maxRetries: number = 3,
+  baseDelayMs: number = 2000
+): Promise<T> {
+  let lastError: any;
+  
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      return await fn();
+    } catch (e: any) {
+      lastError = e;
+      
+      if (e?.status === 429 && attempt < maxRetries) {
+        const delay = baseDelayMs * Math.pow(2, attempt);
+        console.log(`Rate limited, retrying in ${delay}ms (attempt ${attempt + 1}/${maxRetries})`);
+        await sleep(delay);
+        continue;
+      }
+      
+      throw e;
+    }
+  }
+  
+  throw lastError;
+}
+
 export async function convertImageToExcalidraw(
   base64Image: string,
   mode: ConversionMode
@@ -128,34 +159,37 @@ export async function convertImageToExcalidraw(
   const modeInstructions = getModeInstructions(mode);
 
   try {
-    const response = await openai.chat.completions.create({
-      model: "gpt-4o",
-      messages: [
-        {
-          role: "system",
-          content: SYSTEM_PROMPT,
-        },
-        {
-          role: "user",
-          content: [
-            {
-              type: "text",
-              text: `${modeInstructions}\n\nAnalyze this image and convert it to Excalidraw elements. Return ONLY a valid JSON object with an "elements" array.`,
-            },
-            {
-              type: "image_url",
-              image_url: {
-                url: base64Image.startsWith("data:")
-                  ? base64Image
-                  : `data:image/jpeg;base64,${base64Image}`,
+    const response = await withRetry(async () => {
+      return openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          {
+            role: "system",
+            content: SYSTEM_PROMPT,
+          },
+          {
+            role: "user",
+            content: [
+              {
+                type: "text",
+                text: `${modeInstructions}\n\nAnalyze this image and convert it to Excalidraw elements. Return ONLY a valid JSON object with an "elements" array.`,
               },
-            },
-          ],
-        },
-      ],
-      max_tokens: 8192,
-      response_format: { type: "json_object" },
-    });
+              {
+                type: "image_url",
+                image_url: {
+                  url: base64Image.startsWith("data:")
+                    ? base64Image
+                    : `data:image/jpeg;base64,${base64Image}`,
+                  detail: "low",
+                },
+              },
+            ],
+          },
+        ],
+        max_tokens: 4096,
+        response_format: { type: "json_object" },
+      });
+    }, 3, 3000);
 
     const content = response.choices[0].message.content;
     if (!content) {
